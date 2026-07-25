@@ -1,0 +1,15 @@
+{
+  "name": "liar-draw",
+  "version": "1.0.0",
+  "description": "라이어 그림게임 - 실시간 멀티플레이어 캐치마인드+라이어게임",
+  "scripts": {
+    "dev": "partykit dev",
+    "deploy": "partykit deploy"
+  },
+  "dependencies": {
+    "partysocket": "^1.0.2"
+  },
+  "devDependencies": {
+    "partykit": "^0.0.111"
+  }
+}

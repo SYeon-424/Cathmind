@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>라이어 그림게임</title>
+<style>
+  :root {
+    --ink: #1a1523;
+    --paper: #fdf6e3;
+    --paper-line: #ece0c0;
+    --accent: #ff5d73;
+    --accent2: #3d5a80;
+    --ok: #2a9d8f;
+    --warn: #e76f51;
+    --shadow: 4px 4px 0 var(--ink);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    overscroll-behavior: none;
+  }
+  body {
+    background-image: radial-gradient(var(--paper-line) 1.2px, transparent 1.2px);
+    background-size: 22px 22px;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 30px; margin: 4px 0 2px; letter-spacing: -1px; }
+  h1 .liar { color: var(--accent); }
+  .sub { color: #7a6f63; font-size: 13px; margin-bottom: 18px; }
+
+  .card {
+    background: #fffdf5;
+    border: 3px solid var(--ink);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  label { font-weight: 700; font-size: 14px; display: block; margin-bottom: 6px; }
+  input[type=text] {
+    width: 100%; padding: 12px 14px; font-size: 16px;
+    border: 2.5px solid var(--ink); border-radius: 10px;
+    background: #fff; font-family: inherit;
+  }
+  button {
+    font-family: inherit; font-weight: 800; cursor: pointer;
+    border: 2.5px solid var(--ink); border-radius: 10px;
+    background: var(--accent); color: #fff; font-size: 16px;
+    padding: 12px 18px; box-shadow: 3px 3px 0 var(--ink);
+    transition: transform .05s, box-shadow .05s;
+  }
+  button:active { transform: translate(3px,3px); box-shadow: none; }
+  button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; }
+  button.ghost { background: #fff; color: var(--ink); }
+  button.ok { background: var(--ok); }
+  button.wide { width: 100%; }
+
+  .players { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .chip {
+    display: flex; align-items: center; gap: 7px;
+    background: #fff; border: 2.5px solid var(--ink); border-radius: 999px;
+    padding: 6px 12px 6px 8px; font-weight: 700; font-size: 14px;
+  }
+  .dot { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--ink); }
+  .off { opacity: .4; }
+  .crown { font-size: 13px; }
+
+  .rounds-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .rounds-row button { padding: 8px 14px; }
+  .rounds-val { font-size: 22px; font-weight: 900; min-width: 30px; text-align: center; }
+
+  /* 단어 배너 */
+  .word-banner {
+    text-align: center; padding: 14px; border-radius: 12px;
+    border: 3px dashed var(--ink); background: #fff8e7; margin-bottom: 14px;
+  }
+  .word-banner .lbl { font-size: 12px; color: #7a6f63; font-weight: 700; }
+  .word-banner .word { font-size: 34px; font-weight: 900; letter-spacing: 2px; }
+
+  /* 턴 표시 */
+  .turnbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; font-weight: 800;
+  }
+  .turnbar .round { font-size: 13px; color: #7a6f63; }
+  .turnbadge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #fff; border: 2.5px solid var(--ink); border-radius: 999px; padding: 5px 12px;
+  }
+
+  canvas {
+    width: 100%; aspect-ratio: 4/3; background: #fff;
+    border: 3px solid var(--ink); border-radius: 12px; touch-action: none;
+    display: block;
+  }
+  .canvas-hint { text-align: center; font-size: 13px; color: #7a6f63; margin-top: 8px; min-height: 18px; }
+
+  /* 투표 타일 */
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 14px 0; }
+  @media (min-width: 520px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  .tile {
+    position: relative; background: #fff; border: 3px solid var(--ink);
+    border-radius: 14px; padding: 16px 10px; text-align: center;
+    cursor: pointer; font-weight: 800; box-shadow: 3px 3px 0 var(--ink);
+    transition: transform .05s, box-shadow .05s;
+  }
+  .tile:active { transform: translate(3px,3px); box-shadow: none; }
+  .tile.picked { background: #ffe3e8; border-color: var(--accent); }
+  .tile .avatar {
+    width: 46px; height: 46px; border-radius: 50%; margin: 0 auto 8px;
+    border: 3px solid var(--ink); display: flex; align-items: center; justify-content: center;
+    font-size: 22px; background: #fff;
+  }
+  .tile .vcount {
+    position: absolute; top: -10px; right: -10px; min-width: 26px; height: 26px;
+    background: var(--accent); color: #fff; border: 2.5px solid var(--ink);
+    border-radius: 999px; font-size: 13px; display: flex; align-items: center;
+    justify-content: center; padding: 0 4px;
+  }
+  .tile.me::after { content: "나"; position: absolute; top: 6px; left: 8px; font-size: 11px; color: #7a6f63; }
+
+  .status { text-align: center; font-weight: 700; margin: 10px 0; color: var(--accent2); }
+
+  /* 결과 */
+  .result-hero { text-align: center; padding: 10px 0 4px; }
+  .result-hero .big { font-size: 40px; font-weight: 900; margin: 6px 0; }
+  .result-hero .caught { color: var(--ok); }
+  .result-hero .escaped { color: var(--warn); }
+  .reveal-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
+  .reveal-box { background: #fff; border: 2.5px solid var(--ink); border-radius: 10px; padding: 10px 16px; text-align: center; }
+  .reveal-box .k { font-size: 11px; color: #7a6f63; font-weight: 700; }
+  .reveal-box .v { font-size: 20px; font-weight: 900; }
+
+  .hidden { display: none !important; }
+  .center { text-align: center; }
+  .mt { margin-top: 12px; }
+  .roomcode { font-size: 12px; color: #7a6f63; text-align: center; margin-top: 8px; }
+  .roomcode b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎨 <span class="liar">라이어</span> 그림게임</h1>
+  <div class="sub">한 명만 다른 단어를 받았어요. 그림만 보고 라이어를 찾아내세요.</div>
+
+  <!-- ===== 이름 입력 ===== -->
+  <div id="screen-name" class="card">
+    <label for="nameInput">닉네임</label>
+    <input id="nameInput" type="text" placeholder="이름을 입력하세요" maxlength="12" />
+    <button class="wide mt" id="joinBtn">입장하기</button>
+    <div class="roomcode">방 코드: <b id="roomLabel">-</b> · 이 링크를 친구에게 공유하세요</div>
+  </div>
+
+  <!-- ===== 로비 ===== -->
+  <div id="screen-lobby" class="card hidden">
+    <label>참가자 (<span id="playerCount">0</span>/6)</label>
+    <div class="players" id="lobbyPlayers"></div>
+    <div id="hostControls" class="hidden">
+      <label class="mt">몇 바퀴 돌까요?</label>
+      <div class="rounds-row">
+        <button class="ghost" id="roundsMinus">−</button>
+        <span class="rounds-val" id="roundsVal">2</span>
+        <button class="ghost" id="roundsPlus">+</button>
+      </div>
+      <button class="wide ok" id="startBtn">게임 시작</button>
+      <div class="canvas-hint" id="startHint"></div>
+    </div>
+    <div id="waitHost" class="status hidden">방장이 게임을 시작하길 기다리는 중…</div>
+  </div>
+
+  <!-- ===== 그림 단계 ===== -->
+  <div id="screen-draw" class="card hidden">
+    <div class="word-banner">
+      <div class="lbl">내 단어</div>
+      <div class="word" id="myWord">-</div>
+    </div>
+    <div class="turnbar">
+      <span class="round">라운드 <b id="roundNow">1</b> / <b id="roundTotal">2</b></span>
+      <span class="turnbadge"><span class="dot" id="turnDot"></span><span id="turnName">-</span> 차례</span>
+    </div>
+    <canvas id="board" width="800" height="600"></canvas>
+    <div class="canvas-hint" id="drawHint"></div>
+    <button class="wide ok mt hidden" id="endTurnBtn">그리기 완료 → 다음 사람</button>
+  </div>
+
+  <!-- ===== 투표 단계 ===== -->
+  <div id="screen-vote" class="card hidden">
+    <div class="center"><h1 style="font-size:22px;margin:2px 0;">🕵️ 누가 라이어일까?</h1></div>
+    <div class="sub center">타일을 눌러 지목 · 다시 누르면 취소</div>
+    <div class="grid" id="voteGrid"></div>
+    <div class="status" id="voteStatus"></div>
+  </div>
+
+  <!-- ===== 결과 단계 ===== -->
+  <div id="screen-result" class="card hidden">
+    <div class="result-hero">
+      <div class="big" id="resultVerdict">-</div>
+      <div id="resultSub" class="sub"></div>
+    </div>
+    <div class="reveal-row">
+      <div class="reveal-box"><div class="k">진짜 라이어</div><div class="v" id="realLiar">-</div></div>
+      <div class="reveal-box"><div class="k">일반 단어</div><div class="v" id="revealNormal">-</div></div>
+      <div class="reveal-box"><div class="k">라이어 단어</div><div class="v" id="revealLiar">-</div></div>
+    </div>
+    <button class="wide mt hidden" id="againBtn">한 판 더!</button>
+    <div id="waitAgain" class="status hidden">방장이 다음 판을 준비 중…</div>
+  </div>
+</div>
+
+<script type="module">
+import { PartySocket } from "https://esm.sh/partysocket@1.0.2";
+
+// ---- 방 코드: URL 해시로 관리 (없으면 생성) ----
+let room = location.hash.slice(1);
+if (!room) {
+  room = Math.random().toString(36).slice(2, 7).toUpperCase();
+  location.hash = room;
+}
+document.getElementById("roomLabel").textContent = room;
+
+// PartyKit 호스트: 배포 후 여기를 자기 주소로 바꾸면 됨.
+// dev 중엔 localhost, 배포하면 <프로젝트>.<유저>.partykit.dev
+const HOST = location.hostname === "localhost"
+  ? "localhost:1999"
+  : window.PARTYKIT_HOST || location.host;
+
+let socket = null;
+let state = null;
+let myId = null;
+
+// ---------- 화면 전환 ----------
+const screens = {
+  name: document.getElementById("screen-name"),
+  lobby: document.getElementById("screen-lobby"),
+  draw: document.getElementById("screen-draw"),
+  vote: document.getElementById("screen-vote"),
+  result: document.getElementById("screen-result"),
+};
+function show(name) {
+  for (const k in screens) screens[k].classList.toggle("hidden", k !== name);
+}
+
+// ---------- 입장 ----------
+document.getElementById("joinBtn").onclick = () => {
+  const name = document.getElementById("nameInput").value.trim() || "익명";
+  connect(name);
+};
+document.getElementById("nameInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") document.getElementById("joinBtn").click();
+});
+
+function connect(name) {
+  socket = new PartySocket({ host: HOST, room });
+  socket.addEventListener("open", () => {
+    myId = socket.id;
+    socket.send(JSON.stringify({ type: "join", name }));
+  });
+  socket.addEventListener("message", (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "state") {
+      state = msg.state;
+      myId = state.myId;
+      render();
+    } else if (msg.type === "stroke") {
+      drawStroke(msg.stroke);
+    }
+  });
+}
+
+// ---------- 렌더 ----------
+function render() {
+  if (!state) return;
+  if (state.phase === "lobby") renderLobby();
+  else if (state.phase === "drawing") renderDraw();
+  else if (state.phase === "voting") renderVote();
+  else if (state.phase === "result") renderResult();
+}
+
+function nameOf(id) {
+  const p = state.players.find((x) => x.id === id);
+  return p ? p.name : "?";
+}
+function colorOf(id) {
+  const p = state.players.find((x) => x.id === id);
+  return p ? p.color : "#000";
+}
+
+// ---------- 로비 ----------
+function renderLobby() {
+  show("lobby");
+  document.getElementById("playerCount").textContent = state.players.length;
+  const box = document.getElementById("lobbyPlayers");
+  box.innerHTML = "";
+  for (const p of state.players) {
+    const el = document.createElement("div");
+    el.className = "chip" + (p.connected ? "" : " off");
+    el.innerHTML = `<span class="dot" style="background:${p.color}"></span>${p.name}` +
+      (p.id === state.hostId ? ` <span class="crown">👑</span>` : "");
+    box.appendChild(el);
+  }
+  const isHost = myId === state.hostId;
+  document.getElementById("hostControls").classList.toggle("hidden", !isHost);
+  document.getElementById("waitHost").classList.toggle("hidden", isHost);
+  document.getElementById("roundsVal").textContent = state.totalRounds;
+
+  const enough = state.players.length >= 3;
+  const startBtn = document.getElementById("startBtn");
+  startBtn.disabled = !enough;
+  document.getElementById("startHint").textContent = enough ? "" : "3명 이상 모여야 시작할 수 있어요";
+}
+
+document.getElementById("roundsMinus").onclick = () =>
+  socket.send(JSON.stringify({ type: "setRounds", rounds: state.totalRounds - 1 }));
+document.getElementById("roundsPlus").onclick = () =>
+  socket.send(JSON.stringify({ type: "setRounds", rounds: state.totalRounds + 1 }));
+document.getElementById("startBtn").onclick = () =>
+  socket.send(JSON.stringify({ type: "start" }));
+
+// ---------- 캔버스 ----------
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+let drawing = false;
+let curPoints = [];
+
+function clearCanvas() {
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+function drawStroke(stroke) {
+  const pts = stroke.points;
+  if (!pts || pts.length === 0) return;
+  ctx.strokeStyle = stroke.color;
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x * canvas.width, pts[0].y * canvas.height);
+  for (let i = 1; i < pts.length; i++) {
+    ctx.lineTo(pts[i].x * canvas.width, pts[i].y * canvas.height);
+  }
+  ctx.stroke();
+}
+function redrawAll() {
+  clearCanvas();
+  if (state && state.strokes) for (const s of state.strokes) drawStroke(s);
+}
+
+function canvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+  const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+  return { x: cx / rect.width, y: cy / rect.height };
+}
+function isMyTurn() {
+  return state && state.phase === "drawing" && state.currentDrawerId === myId;
+}
+function startDraw(e) {
+  if (!isMyTurn()) return;
+  e.preventDefault();
+  drawing = true;
+  curPoints = [canvasPos(e)];
+}
+function moveDraw(e) {
+  if (!drawing) return;
+  e.preventDefault();
+  const p = canvasPos(e);
+  curPoints.push(p);
+  // 즉시 로컬 렌더 (내 획)
+  if (curPoints.length >= 2) {
+    const seg = { color: colorOf(myId), points: curPoints.slice(-2) };
+    drawStroke(seg);
+  }
+}
+function endDraw() {
+  if (!drawing) return;
+  drawing = false;
+  if (curPoints.length >= 1) {
+    socket.send(JSON.stringify({ type: "stroke", stroke: { points: curPoints } }));
+  }
+  curPoints = [];
+}
+canvas.addEventListener("mousedown", startDraw);
+canvas.addEventListener("mousemove", moveDraw);
+window.addEventListener("mouseup", endDraw);
+canvas.addEventListener("touchstart", startDraw, { passive: false });
+canvas.addEventListener("touchmove", moveDraw, { passive: false });
+canvas.addEventListener("touchend", endDraw);
+
+// ---------- 그림 단계 ----------
+let lastStrokeCount = -1;
+let lastPhase = null;
+function renderDraw() {
+  show("draw");
+  document.getElementById("myWord").textContent = state.myWord || "-";
+  document.getElementById("roundNow").textContent = state.currentRound;
+  document.getElementById("roundTotal").textContent = state.totalRounds;
+  document.getElementById("turnName").textContent = nameOf(state.currentDrawerId);
+  document.getElementById("turnDot").style.background = colorOf(state.currentDrawerId);
+
+  // 새 게임이면 캔버스 초기화
+  if (lastPhase !== "drawing") { redrawAll(); lastStrokeCount = state.strokes.length; }
+  // 획 수가 줄었으면(리셋) 다시 그림
+  if (state.strokes.length < lastStrokeCount) redrawAll();
+  lastStrokeCount = state.strokes.length;
+  lastPhase = "drawing";
+
+  const mine = isMyTurn();
+  document.getElementById("endTurnBtn").classList.toggle("hidden", !mine);
+  document.getElementById("drawHint").textContent = mine
+    ? "자유롭게 그려보세요 ✏️"
+    : `${nameOf(state.currentDrawerId)}님이 그리는 중…`;
+}
+document.getElementById("endTurnBtn").onclick = () =>
+  socket.send(JSON.stringify({ type: "endTurn" }));
+
+// ---------- 투표 단계 ----------
+function renderVote() {
+  show("vote");
+  lastPhase = "voting";
+  const grid = document.getElementById("voteGrid");
+  grid.innerHTML = "";
+  const myVote = state.votes[myId];
+
+  // 득표 집계
+  const tally = {};
+  for (const t of Object.values(state.votes)) tally[t] = (tally[t] || 0) + 1;
+
+  for (const p of state.players) {
+    const tile = document.createElement("div");
+    tile.className = "tile" + (myVote === p.id ? " picked" : "") + (p.id === myId ? " me" : "");
+    const count = tally[p.id] || 0;
+    tile.innerHTML =
+      `<div class="avatar" style="border-color:${p.color}">${p.connected ? "🙂" : "💤"}</div>` +
+      `<div>${p.name}</div>` +
+      (count > 0 ? `<div class="vcount">${count}</div>` : "");
+    tile.onclick = () => socket.send(JSON.stringify({ type: "vote", targetId: p.id }));
+    grid.appendChild(tile);
+  }
+
+  const voted = Object.keys(state.votes).length;
+  const active = state.players.filter((p) => p.connected).length;
+  let status = `${voted} / ${active} 명 투표 완료`;
+
+  // 전원 투표했는데 동률이면 안내
+  if (voted >= active && active > 0) {
+    const max = Math.max(...Object.values(tally), 0);
+    const top = Object.keys(tally).filter((t) => tally[t] === max);
+    if (top.length > 1) status = "⚖️ 동률! 누군가 표를 바꿀 때까지 기다리는 중…";
+  }
+  document.getElementById("voteStatus").textContent = status;
+}
+
+// ---------- 결과 단계 ----------
+function renderResult() {
+  show("result");
+  lastPhase = "result";
+  const r = state.result;
+  const verdict = document.getElementById("resultVerdict");
+  const sub = document.getElementById("resultSub");
+  if (r.caught) {
+    verdict.textContent = "🎉 라이어 검거 성공!";
+    verdict.className = "big caught";
+    sub.textContent = `${nameOf(r.accused)}님이 바로 라이어였어요.`;
+  } else {
+    verdict.textContent = "😈 라이어가 도망쳤다!";
+    verdict.className = "big escaped";
+    sub.textContent = `지목된 ${nameOf(r.accused)}님은 라이어가 아니었어요.`;
+  }
+  document.getElementById("realLiar").textContent = nameOf(state.liarId);
+  document.getElementById("revealNormal").textContent = state.normalWord;
+  document.getElementById("revealLiar").textContent = state.liarWord;
+
+  const isHost = myId === state.hostId;
+  document.getElementById("againBtn").classList.toggle("hidden", !isHost);
+  document.getElementById("waitAgain").classList.toggle("hidden", isHost);
+}
+document.getElementById("againBtn").onclick = () =>
+  socket.send(JSON.stringify({ type: "playAgain" }));
+
+clearCanvas();
+</script>
+</body>
+</html>
